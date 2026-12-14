@@ -110,3 +110,16 @@ h2 { margin: 0 0 0.5rem; font-size: 1.1rem; text-align: left; }
 }
 .settings hr { border: none; border-top: 1px solid var(--border); width: 100%; }
 #reset { border-color: #ffffff; }
+
+.cycle { margin-top: 1rem; }
+.cycle canvas { display: block; margin: 0 auto; }
+#warp .row span { letter-spacing: 0.05em; }
+dialog {
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  max-width: min(90vw, 420px);
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.7); }

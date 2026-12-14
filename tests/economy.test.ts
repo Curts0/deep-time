@@ -85,3 +85,65 @@ describe('per-second formatting', () => {
     expect(formatPerSecond(Decimal.from(1500))).toBe('25.0m/s');
   });
 });
+
+import { advance, applyOffline, spendWarp } from '../src/core/actions';
+
+describe('M2 cycles, warp, offline', () => {
+  function richState() {
+    const state = initialState();
+    state.generators[0] = 10; // 10 * 1 * 1.5 resonance = 15/s base
+    state.runTotalEarned = Decimal.from(700_000); // cycles + warp unlocked
+    state.seenUnlocks = ['cycles', 'warp'];
+    return state;
+  }
+
+  it('advance applies the cycle multiplier at noon', () => {
+    const state = richState();
+    state.cyclePhaseSeconds = 60; // noon, x1.3
+    const before = state.balance.toNumber();
+    advance(state, 10);
+    // 15/s base * 1.3 noon * 10s = 195 (multiplier sampled at step start;
+    // the game steps at 100ms, so this is exact enough in play).
+    const gained = state.balance.toNumber() - before;
+    expect(gained).toBeCloseTo(195, 6);
+  });
+
+  it('phase does not run before Cycles unlock', () => {
+    const state = initialState();
+    state.generators[0] = 1;
+    advance(state, 30);
+    expect(state.cyclePhaseSeconds).toBe(0);
+    expect(state.balance.toNumber()).toBe(30);
+  });
+
+  it('warp charges earn online, cap at 10, and spend for 120s production', () => {
+    const state = richState();
+    advance(state, 130);
+    expect(state.warpCharges).toBe(2);
+    state.warpCharges = 10;
+    advance(state, 600);
+    expect(state.warpCharges).toBe(10);
+    expect(state.warpProgressSeconds).toBe(0);
+    const before = state.balance.toNumber();
+    const granted = spendWarp(state);
+    expect(state.warpCharges).toBe(9);
+    expect(granted?.toNumber()).toBeGreaterThan(0);
+    expect(state.balance.toNumber() - before).toBeCloseTo(granted?.toNumber() ?? 0, 6);
+  });
+
+  it('offline grant is 50% capped at 8h, plus warp charges', () => {
+    const state = richState();
+    const summary = applyOffline(state, 0, 24 * 3600 * 1000);
+    expect(summary?.capped).toBe(true);
+    expect(summary?.creditedSeconds).toBe(8 * 3600);
+    expect(summary?.granted.toNumber()).toBe(15 * 8 * 3600 * 0.5);
+    expect(summary?.warpChargesGained).toBe(10); // capped
+    expect(state.warpCharges).toBe(10);
+  });
+
+  it('offline ignores trivial absences and clock rollback', () => {
+    const state = richState();
+    expect(applyOffline(state, 1000, 3000)).toBeNull();
+    expect(applyOffline(state, 10_000, 0)).toBeNull();
+  });
+});

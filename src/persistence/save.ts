@@ -13,6 +13,7 @@ interface SaveData {
   generators: number[];
   upgrades: string[];
   warpCharges: number;
+  warpProgressSeconds?: number;
   cyclePhaseSeconds: number;
   paradox: { total: number; spent: string[] };
   rewinds: number;
@@ -31,6 +32,7 @@ export function serialize(state: GameState, savedAt = Date.now()): string {
     generators: state.generators,
     upgrades: state.upgrades,
     warpCharges: state.warpCharges,
+    warpProgressSeconds: state.warpProgressSeconds,
     cyclePhaseSeconds: state.cyclePhaseSeconds,
     paradox: state.paradox,
     rewinds: state.rewinds,
@@ -57,6 +59,8 @@ export function deserialize(json: string): { state: GameState; savedAt: number }
     }
     state.upgrades = Array.isArray(data.upgrades) ? data.upgrades.filter((u) => typeof u === 'string') : [];
     state.warpCharges = typeof data.warpCharges === 'number' ? Math.max(0, Math.floor(data.warpCharges)) : 0;
+    state.warpProgressSeconds = typeof data.warpProgressSeconds === 'number' && data.warpProgressSeconds >= 0
+      ? data.warpProgressSeconds : 0;
     state.cyclePhaseSeconds = typeof data.cyclePhaseSeconds === 'number' ? data.cyclePhaseSeconds : 0;
     if (data.paradox && typeof data.paradox.total === 'number') {
       state.paradox = {

@@ -8,6 +8,7 @@ export interface GameState {
   generators: number[];
   upgrades: string[];
   warpCharges: number;
+  warpProgressSeconds: number;
   cyclePhaseSeconds: number;
   paradox: { total: number; spent: string[] };
   rewinds: number;
@@ -25,6 +26,7 @@ export function initialState(): GameState {
     generators: [0, 0, 0, 0, 0, 0, 0],
     upgrades: [],
     warpCharges: 0,
+    warpProgressSeconds: 0,
     cyclePhaseSeconds: 0,
     paradox: { total: 0, spent: [] },
     rewinds: 0,

@@ -1,5 +1,5 @@
 import './style.css';
-import { advance, buyGenerator, buyUpgrade, tick } from './core/actions';
+import { advance, applyOffline, buyGenerator, buyUpgrade, spendWarp, tick } from './core/actions';
 import { initialState, type GameState } from './core/state';
 import { updateSeenUnlocks } from './core/unlocks';
 import {
@@ -11,7 +11,7 @@ import {
   saveToStorage,
 } from './persistence/save';
 import { drawClock } from './ui/canvas';
-import { buildUi, render } from './ui/render';
+import { buildUi, render, showOfflineSummary } from './ui/render';
 
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('#app not found');
@@ -19,7 +19,9 @@ if (!root) throw new Error('#app not found');
 let resetting = false;
 const loaded = loadFromStorage(window.localStorage);
 let state: GameState = loaded?.state ?? initialState();
-// TODO(M2): offline-progress grant + summary dialog using offlineGrant().
+updateSeenUnlocks(state);
+// Offline progress for time away since the last save (50% rate, 8h cap).
+const offlineSummary = loaded ? applyOffline(state, loaded.savedAt, Date.now()) : null;
 updateSeenUnlocks(state);
 
 const refs = buildUi(root, {
@@ -34,6 +36,11 @@ const refs = buildUi(root, {
   },
   onBuyUpgrade: (upgradeId) => {
     buyUpgrade(state, upgradeId);
+    render(state, refs);
+  },
+  onWarp: () => {
+    spendWarp(state);
+    updateSeenUnlocks(state);
     render(state, refs);
   },
   onSetBuyAmount: (amount) => {
@@ -87,10 +94,27 @@ function frame(now: number): void {
 }
 
 render(state, refs);
+if (offlineSummary && offlineSummary.elapsedSeconds >= 60) {
+  showOfflineSummary(refs, offlineSummary);
+  saveToStorage(state, window.localStorage);
+}
 requestAnimationFrame(frame);
 
+// Hidden-tab time over 5s earns at the offline rate, same as closing
+// the tab: rAF stops while hidden, so grant it on return.
+let hiddenAt: number | null = null;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !resetting) saveToStorage(state, window.localStorage);
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    if (!resetting) saveToStorage(state, window.localStorage);
+  } else if (hiddenAt !== null) {
+    const summary = applyOffline(state, hiddenAt, Date.now());
+    hiddenAt = null;
+    updateSeenUnlocks(state);
+    render(state, refs);
+    if (summary && summary.elapsedSeconds >= 60) showOfflineSummary(refs, summary);
+    if (summary) saveToStorage(state, window.localStorage);
+  }
 });
 window.addEventListener('beforeunload', () => {
   if (!resetting) saveToStorage(state, window.localStorage);

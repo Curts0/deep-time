@@ -10,6 +10,7 @@ function callbacks(overrides: Partial<UiCallbacks> = {}): UiCallbacks {
     onBuy: vi.fn(),
     onBuyUpgrade: vi.fn(),
     onSetBuyAmount: vi.fn(),
+    onWarp: vi.fn(),
     onExport: vi.fn(() => 'export-string'),
     onImport: vi.fn(() => true),
     onReset: vi.fn(),

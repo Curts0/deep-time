@@ -1,25 +1,36 @@
 import { Decimal } from '../core/decimal';
 import {
   GENERATORS,
+  WARP_CAP,
+  WARP_GRANT_SECONDS,
+  WARP_ONLINE_SECONDS_PER_CHARGE,
   RESONANCE_EVERY,
   UPGRADES,
   bulkCost,
+  currentCycleMultiplier,
+  cyclesUnlocked,
+  effectiveProduction,
   maxAffordable,
   modifiersFromState,
   productionPerSecond,
   resonanceMultiplier,
+  secondsToNoon,
   upgradeUnlocked,
+  warpUnlocked,
   type Upgrade,
 } from '../core/economy';
 import type { GameState } from '../core/state';
 import { buyAmountUnlocked, isUnlocked, tierRevealed, type BuyAmount } from '../core/unlocks';
+import { drawCycle } from './canvas';
 import { formatDuration, formatPerSecond, formatRate } from './format';
+import type { OfflineSummary } from '../core/actions';
 
 export interface UiCallbacks {
   onTick: () => void;
   onBuy: (tier: number, count: number) => void;
   onBuyUpgrade: (upgradeId: string) => void;
   onSetBuyAmount: (amount: BuyAmount) => void;
+  onWarp: () => void;
   onExport: () => string;
   onImport: (text: string) => boolean;
   onReset: () => void;
@@ -34,6 +45,14 @@ export interface UiRefs {
   upgrades: HTMLElement;
   canvas: HTMLCanvasElement;
   callbacks: UiCallbacks;
+  cyclePanel: HTMLElement;
+  cycleCanvas: HTMLCanvasElement;
+  cycleText: HTMLElement;
+  warpPanel: HTMLElement;
+  warpText: HTMLElement;
+  warpButton: HTMLButtonElement;
+  offlineDialog: HTMLDialogElement;
+  offlineText: HTMLElement;
   upgradeRowsEl: HTMLElement;
   upgradeNote: HTMLElement;
   generatorRowEls: Map<string, RowRefs>;
@@ -139,6 +158,10 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
       <div id="counter" class="counter">0s</div>
       <div id="rate" class="rate"></div>
       <button id="tick" type="button">Tick</button>
+      <div id="cycle" class="cycle" hidden>
+        <canvas id="cycle-canvas" width="220" height="80" aria-hidden="true"></canvas>
+        <div id="cycle-text" class="muted"></div>
+      </div>
       <details class="settings">
         <summary>Settings / save</summary>
         <div class="settings-body">
@@ -167,12 +190,24 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
         <div id="buy-amounts" class="buy-amounts" role="radiogroup" aria-label="Buy amount"></div>
         <div id="generators"></div>
       </section>
+      <section class="panel" id="warp" aria-label="Warp" hidden>
+        <h2>Warp</h2>
+        <div class="row">
+          <span id="warp-text"></span>
+          <button id="warp-button" type="button">Warp</button>
+        </div>
+      </section>
       <section class="panel" id="upgrades" aria-label="Upgrades">
         <h2>Upgrades</h2>
         <div id="upgrade-rows"></div>
         <p id="upgrade-note" class="muted"></p>
       </section>
     </div>
+    <dialog id="offline-dialog" aria-labelledby="offline-title">
+      <h2 id="offline-title">While you were away</h2>
+      <p id="offline-text"></p>
+      <button id="offline-collect" type="button">Collect</button>
+    </dialog>
   `;
   const tickButton = root.querySelector<HTMLButtonElement>('#tick');
   const counter = root.querySelector<HTMLElement>('#counter');
@@ -180,13 +215,23 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
   const buyAmounts = root.querySelector<HTMLElement>('#buy-amounts');
   const generators = root.querySelector<HTMLElement>('#generators');
   const upgrades = root.querySelector<HTMLElement>('#upgrades');
+  const cyclePanel = root.querySelector<HTMLElement>('#cycle');
+  const cycleCanvas = root.querySelector<HTMLCanvasElement>('#cycle-canvas');
+  const cycleText = root.querySelector<HTMLElement>('#cycle-text');
+  const warpPanel = root.querySelector<HTMLElement>('#warp');
+  const warpText = root.querySelector<HTMLElement>('#warp-text');
+  const warpButton = root.querySelector<HTMLButtonElement>('#warp-button');
+  const offlineDialog = root.querySelector<HTMLDialogElement>('#offline-dialog');
+  const offlineText = root.querySelector<HTMLElement>('#offline-text');
   const upgradeRowsEl = root.querySelector<HTMLElement>('#upgrade-rows');
   const upgradeNote = root.querySelector<HTMLElement>('#upgrade-note');
   const canvas = root.querySelector<HTMLCanvasElement>('#clock');
-  if (!tickButton || !counter || !rate || !buyAmounts || !generators || !upgrades || !upgradeRowsEl || !upgradeNote || !canvas) {
+  if (!tickButton || !counter || !rate || !buyAmounts || !generators || !upgrades || !upgradeRowsEl || !upgradeNote || !canvas || !cyclePanel || !cycleCanvas || !cycleText || !warpPanel || !warpText || !warpButton || !offlineDialog || !offlineText) {
     throw new Error('UI failed to build');
   }
   tickButton.addEventListener('click', callbacks.onTick);
+  warpButton.addEventListener('click', callbacks.onWarp);
+  root.querySelector('#offline-collect')?.addEventListener('click', () => offlineDialog.close());
   buyAmounts.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-amount]');
     if (!button || button.disabled) return;
@@ -224,7 +269,8 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
 
   return {
     counter, rate, tickButton, buyAmounts, generators, upgrades, canvas, callbacks,
-    upgradeRowsEl, upgradeNote,
+    cyclePanel, cycleCanvas, cycleText, warpPanel, warpText, warpButton,
+    offlineDialog, offlineText, upgradeRowsEl, upgradeNote,
     generatorRowEls: new Map(), upgradeRowEls: new Map(),
   };
 }
@@ -232,9 +278,11 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
 export function render(state: GameState, refs: UiRefs): void {
   refs.counter.textContent = formatDuration(state.balance);
   const production = productionPerSecond(state);
+  const effective = effectiveProduction(state);
+  const cycleMult = currentCycleMultiplier(state);
   refs.rate.textContent =
     production.toNumber() > 0
-      ? formatRate(production)
+      ? formatRate(effective) + (cyclesUnlocked(state) ? ` (cycle x${cycleMult.toFixed(2)})` : '')
       : state.runTotalEarned.toNumber() >= 2
         ? 'No auto-production yet - buy a Pendulum to start the clock.'
         : '';
@@ -290,8 +338,8 @@ export function render(state: GameState, refs: UiRefs): void {
            <span class="progress"><span style="width:${((owned % RESONANCE_EVERY) / RESONANCE_EVERY) * 100}%"></span></span>`
         : '';
     const eta =
-      !affordable && production.toNumber() > 0
-        ? `<br><small>Affordable in ${formatDuration(Decimal.from((cost.toNumber() - state.balance.toNumber()) / production.toNumber()))}</small>`
+      !affordable && effective.toNumber() > 0
+        ? `<br><small>Affordable in ${formatDuration(Decimal.from((cost.toNumber() - state.balance.toNumber()) / effective.toNumber()))}</small>`
         : '';
     generatorItems.push({
       key: `tier-${i}`,
@@ -302,6 +350,31 @@ export function render(state: GameState, refs: UiRefs): void {
     });
   });
   syncRows(refs.generators, refs.generatorRowEls, generatorItems);
+
+  // Cycles panel (1d total): sun arc, current multiplier, noon countdown.
+  const showCycles = cyclesUnlocked(state);
+  refs.cyclePanel.hidden = !showCycles;
+  if (showCycles) {
+    drawCycle(refs.cycleCanvas, state.cyclePhaseSeconds);
+    const noon = Math.ceil(secondsToNoon(state.cyclePhaseSeconds));
+    const text = `Cycle x${cycleMult.toFixed(2)} - ${noon === 0 ? 'noon now' : `noon in ${noon}s`}`;
+    if (refs.cycleText.textContent !== text) refs.cycleText.textContent = text;
+  }
+
+  // Warp panel (7d total): charges, next-charge countdown, spend button.
+  const showWarp = warpUnlocked(state);
+  refs.warpPanel.hidden = !showWarp;
+  if (showWarp) {
+    const nextIn = Math.ceil(WARP_ONLINE_SECONDS_PER_CHARGE - state.warpProgressSeconds);
+    const pips = '●'.repeat(state.warpCharges) + '○'.repeat(Math.max(0, WARP_CAP - state.warpCharges));
+    const text = `${pips} ${state.warpCharges}/${WARP_CAP} charges` +
+      (state.warpCharges >= WARP_CAP ? ' - full' : ` - next in ${nextIn}s`);
+    if (refs.warpText.textContent !== text) refs.warpText.textContent = text;
+    const grant = effective.mul(WARP_GRANT_SECONDS);
+    const label = `Warp +${formatDuration(grant)}`;
+    if (refs.warpButton.textContent !== label) refs.warpButton.textContent = label;
+    refs.warpButton.disabled = state.warpCharges <= 0;
+  }
 
   if (!isUnlocked('upgrades', state.runTotalEarned, state.seenUnlocks)) {
     refs.upgrades.style.display = 'none';
@@ -334,4 +407,22 @@ export function render(state: GameState, refs: UiRefs): void {
         ? `${boughtCount} upgrade${boughtCount === 1 ? '' : 's'} bought.`
         : '';
   if (refs.upgradeNote.textContent !== note) refs.upgradeNote.textContent = note;
+}
+
+/** Offline summary dialog: what was earned, at what rate, any cap hit. */
+export function showOfflineSummary(refs: UiRefs, summary: OfflineSummary): void {
+  const away = formatDuration(Decimal.from(summary.elapsedSeconds));
+  const parts = [`You were away ${away} and earned ${formatDuration(summary.granted)}`];
+  parts.push(
+    summary.capped
+      ? `(50% rate, capped at ${formatDuration(Decimal.from(summary.creditedSeconds))} credited).`
+      : '(50% of your production rate).',
+  );
+  if (summary.warpChargesGained > 0) {
+    parts.push(`+${summary.warpChargesGained} Warp charge${summary.warpChargesGained === 1 ? '' : 's'}.`);
+  }
+  refs.offlineText.textContent = parts.join(' ');
+  if (typeof refs.offlineDialog.showModal === 'function' && !refs.offlineDialog.open) {
+    refs.offlineDialog.showModal();
+  }
 }

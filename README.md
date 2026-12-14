@@ -5,11 +5,13 @@ and one button (**Tick**, +1 second), then layers in generators, day/night
 Cycles, bankable Warp, and a prestige reset — **Rewind** — as the player
 progresses.
 
-Status: **M1 economy**. Counter, Tick, 7 generator tiers with Resonance
+Status: **M2 cycles/warp/offline**. Counter, Tick, 7 generator tiers with Resonance
 progress, 14 upgrades, buy x1/x10/x100/Max on the unlock schedule,
-autosave, save export/import, and a typed-confirmation reset under
-Settings / save. The full v1 design is in [SPEC.md](SPEC.md); milestones
-M2–M5 (Cycles, Warp, Rewind, presentation, playtest) build the rest.
+Cycles (day/night production wave with sun arc and noon countdown),
+Warp charges, offline progress with summary dialog, autosave, save
+export/import, and a typed-confirmation reset under Settings / save.
+The full v1 design is in [SPEC.md](SPEC.md); milestones M3–M5 (Rewind,
+presentation, playtest) build the rest.
 
 Play (once GitHub Pages is enabled): https://curts0.github.io/deep-time/
 

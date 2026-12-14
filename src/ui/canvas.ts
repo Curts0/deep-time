@@ -24,3 +24,37 @@ export function drawClock(canvas: HTMLCanvasElement, totalSeconds: number): void
     ctx.stroke();
   }
 }
+
+/**
+ * Sun arc for Cycles: a half-circle path, sun dot at the current phase
+ * (phase 0 = sunrise horizon, 60s = noon peak, 120s = sunset, then the
+ * dot travels the lower arc through the night trough at 180s).
+ */
+export function drawCycle(canvas: HTMLCanvasElement, phaseSeconds: number): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const { width, height } = canvas;
+  const cx = width / 2;
+  const cy = height / 2;
+  const radius = Math.min(width / 2 - 10, height / 2 - 6);
+  ctx.clearRect(0, 0, width, height);
+  ctx.strokeStyle = '#ffffff';
+  ctx.fillStyle = '#ffffff';
+  ctx.lineWidth = 1.5;
+  // Horizon
+  ctx.beginPath();
+  ctx.moveTo(cx - radius - 6, cy);
+  ctx.lineTo(cx + radius + 6, cy);
+  ctx.stroke();
+  // Day arc
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, Math.PI, 0);
+  ctx.stroke();
+  // Sun/moon dot: angle sweeps the full circle over one 240s period.
+  const angle = Math.PI - ((phaseSeconds % 240) / 240) * Math.PI * 2;
+  const x = cx + Math.cos(angle) * radius;
+  const y = cy - Math.sin(angle) * radius;
+  ctx.beginPath();
+  ctx.arc(x, y, 4, 0, Math.PI * 2);
+  ctx.fill();
+}

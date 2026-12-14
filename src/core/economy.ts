@@ -31,6 +31,13 @@ export const RESONANCE_MULTIPLIER = 1.5;
 export const YEAR_SECONDS = 31_536_000;
 export const CYCLE_PERIOD_SECONDS = 240;
 export const CYCLE_AMPLITUDE = 0.3;
+export const CYCLE_AMPLITUDE_TIDAL = 0.45;
+export const CYCLES_UNLOCK_SECONDS = 86_400; // 1d total earned
+export const WARP_UNLOCK_SECONDS = 604_800; // 7d total earned
+export const WARP_CAP = 10;
+export const WARP_ONLINE_SECONDS_PER_CHARGE = 60;
+export const WARP_OFFLINE_SECONDS_PER_CHARGE = 600;
+export const WARP_GRANT_SECONDS = 120;
 
 export function unitCost(tier: GeneratorTier, owned: number): Decimal {
   return Decimal.from(tier.baseCost * COST_GROWTH ** owned);
@@ -91,6 +98,36 @@ export function tickValue(production: Decimal, clickMultiplier = 1, scaling = 0.
 
 export function cycleMultiplier(phaseSeconds: number, amplitude = CYCLE_AMPLITUDE): number {
   return 1 + amplitude * Math.sin((2 * Math.PI * phaseSeconds) / CYCLE_PERIOD_SECONDS);
+}
+
+export function cyclesUnlocked(state: GameState): boolean {
+  return state.seenUnlocks.includes('cycles') || state.runTotalEarned.toNumber() >= CYCLES_UNLOCK_SECONDS;
+}
+
+export function warpUnlocked(state: GameState): boolean {
+  return state.seenUnlocks.includes('warp') || state.runTotalEarned.toNumber() >= WARP_UNLOCK_SECONDS;
+}
+
+/** Tidal Lock deepens the cycle: higher peaks, lower troughs, same average. */
+export function cycleAmplitude(state: GameState): number {
+  return state.upgrades.includes('tidal-lock') ? CYCLE_AMPLITUDE_TIDAL : CYCLE_AMPLITUDE;
+}
+
+/** Current cycle multiplier, or 1 before Cycles unlock. */
+export function currentCycleMultiplier(state: GameState): number {
+  return cyclesUnlocked(state)
+    ? cycleMultiplier(state.cyclePhaseSeconds, cycleAmplitude(state))
+    : 1;
+}
+
+/** Production including the cycle wave. Offline grants use the base rate. */
+export function effectiveProduction(state: GameState): Decimal {
+  return productionPerSecond(state, { cycleMultiplier: currentCycleMultiplier(state) });
+}
+
+/** Seconds until the cycle peaks (phase 60s of 240s). */
+export function secondsToNoon(phaseSeconds: number): number {
+  return (60 - (phaseSeconds % CYCLE_PERIOD_SECONDS) + CYCLE_PERIOD_SECONDS) % CYCLE_PERIOD_SECONDS;
 }
 
 /** floor(5 * sqrt(runTotal / 1 year)): 30d -> 1, 1y -> 5, 4y -> 10. */
