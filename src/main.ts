@@ -16,6 +16,7 @@ import { buildUi, render } from './ui/render';
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('#app not found');
 
+let resetting = false;
 const loaded = loadFromStorage(window.localStorage);
 let state: GameState = loaded?.state ?? initialState();
 // TODO(M2): offline-progress grant + summary dialog using offlineGrant().
@@ -50,6 +51,9 @@ const refs = buildUi(root, {
     return true;
   },
   onReset: () => {
+    // Suppress autosave first: reload fires beforeunload, which would
+    // otherwise re-save the state we are trying to delete.
+    resetting = true;
     window.localStorage.removeItem(SAVE_KEY);
     window.localStorage.removeItem(BACKUP_KEY);
     window.location.reload();
@@ -75,7 +79,7 @@ function frame(now: number): void {
   updateSeenUnlocks(state);
   render(state, refs);
   drawClock(refs.canvas, state.balance.toNumber());
-  if (sinceSave >= 15_000) {
+  if (sinceSave >= 15_000 && !resetting) {
     saveToStorage(state, window.localStorage);
     sinceSave = 0;
   }
@@ -86,6 +90,8 @@ render(state, refs);
 requestAnimationFrame(frame);
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) saveToStorage(state, window.localStorage);
+  if (document.hidden && !resetting) saveToStorage(state, window.localStorage);
 });
-window.addEventListener('beforeunload', () => saveToStorage(state, window.localStorage));
+window.addEventListener('beforeunload', () => {
+  if (!resetting) saveToStorage(state, window.localStorage);
+});

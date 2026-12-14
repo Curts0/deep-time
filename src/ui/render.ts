@@ -224,12 +224,14 @@ export function render(state: GameState, refs: UiRefs): void {
   }
 
   if (!isUnlocked('upgrades', state.runTotalEarned, state.seenUnlocks)) {
+    refs.upgrades.style.display = 'none';
     if (refs.lastUpgradeRows !== '') {
       refs.upgrades.innerHTML = '';
       refs.lastUpgradeRows = '';
     }
     return;
   }
+  refs.upgrades.style.display = '';
   const available = UPGRADES.filter(
     (u) => !state.upgrades.includes(u.id) && upgradeUnlocked(u, state),
   );
