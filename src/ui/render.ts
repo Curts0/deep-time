@@ -1,3 +1,4 @@
+import { Decimal } from '../core/decimal';
 import { GENERATORS, productionPerSecond, unitCost } from '../core/economy';
 import type { GameState } from '../core/state';
 import { tierRevealed } from '../core/unlocks';
@@ -41,16 +42,21 @@ export function buildUi(root: HTMLElement, onTick: () => void, onBuy: (tier: num
 export function render(state: GameState, refs: UiRefs): void {
   refs.counter.textContent = formatDuration(state.balance);
   const production = productionPerSecond(state);
-  refs.rate.textContent = state.runTotalEarned.toNumber() >= 60 ? formatRate(production) : '';
+  refs.rate.textContent = production.toNumber() > 0
+    ? formatRate(production)
+    : state.runTotalEarned.toNumber() >= 2
+      ? 'No auto-production yet - buy a Second Hand to start the clock.'
+      : '';
   const rows = GENERATORS.map((tier, i) => {
     if (!tierRevealed(i, state.runTotalEarned)) return '';
     const owned = state.generators[i] ?? 0;
     const cost = unitCost(tier, owned);
     const affordable = state.balance.gte(cost);
     return `<div class="row">
-      <span>${tier.name} <strong>${owned}</strong></span>
+      <span>${tier.name} <strong>${owned}</strong><br>
+      <small>${formatDuration(Decimal.from(tier.baseProduction))}/s each</small></span>
       <button type="button" data-tier="${i}" ${affordable ? '' : 'disabled'}>
-        Buy - ${formatDuration(cost)}
+        ${affordable ? 'Buy' : 'Need'} ${formatDuration(cost)}
       </button>
     </div>`;
   }).join('');
