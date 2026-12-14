@@ -45,7 +45,7 @@ export function render(state: GameState, refs: UiRefs): void {
   refs.rate.textContent = production.toNumber() > 0
     ? formatRate(production)
     : state.runTotalEarned.toNumber() >= 2
-      ? 'No auto-production yet - buy a Second Hand to start the clock.'
+      ? 'No auto-production yet - buy a Pendulum to start the clock.'
       : '';
   const modifiers = modifiersFromState(state);
   const rows = GENERATORS.map((tier, i) => {

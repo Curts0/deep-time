@@ -16,12 +16,12 @@ export interface GeneratorTier {
 }
 
 export const GENERATORS: GeneratorTier[] = [
-  { id: 'second-hand', name: 'Second Hand', baseCost: 15, baseProduction: 1 },
-  { id: 'minute-hand', name: 'Minute Hand', baseCost: 600, baseProduction: 8 },
-  { id: 'hour-hand', name: 'Hour Hand', baseCost: 6_600, baseProduction: 110 },
-  { id: 'day-cycle', name: 'Day Cycle', baseCost: 72_000, baseProduction: 1_500 },
-  { id: 'lunar-cycle', name: 'Lunar Cycle', baseCost: 780_000, baseProduction: 20_000 },
-  { id: 'annual-orbit', name: 'Annual Orbit', baseCost: 8_400_000, baseProduction: 260_000 },
+  { id: 'pendulum', name: 'Pendulum', baseCost: 15, baseProduction: 1 },
+  { id: 'hourglass', name: 'Hourglass', baseCost: 600, baseProduction: 8 },
+  { id: 'clock-tower', name: 'Clock Tower', baseCost: 6_600, baseProduction: 110 },
+  { id: 'calendar', name: 'Calendar', baseCost: 72_000, baseProduction: 1_500 },
+  { id: 'observatory', name: 'Observatory', baseCost: 780_000, baseProduction: 20_000 },
+  { id: 'orrery', name: 'Orrery', baseCost: 8_400_000, baseProduction: 260_000 },
   { id: 'glacier', name: 'Glacier', baseCost: 120_000_000, baseProduction: 4_000_000 },
 ];
 

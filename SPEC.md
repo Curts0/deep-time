@@ -19,7 +19,7 @@ Once seen in any run, a feature stays visible in later runs.
 | Total earned | Unlock |
 |---|---|
 | 0 | Tick button, counter |
-| 2s | Second Hand row (revealed at 10% of its 15s cost) |
+| 2s | Pendulum row (revealed at 10% of its 15s cost) |
 | 1m | Rate and totals line (production as multiple of real time) |
 | 100s | Upgrades panel |
 | 1h | Buy ×10 toggle |
@@ -27,7 +27,7 @@ Once seen in any run, a feature stays visible in later runs.
 | 7d | Warp (bankable instant-production charges) |
 | 30d | Rewind preview, buy ×100 |
 | 1y | Rewind (recommended point, 5 Paradox) |
-| post-Rewind | Paradox tree; Annual Orbit and Glacier in reach |
+| post-Rewind | Paradox tree; Orrery and Glacier in reach |
 
 Generator tiers reveal at 10% of base cost; only one unrevealed tier is
 teased at a time. Panels appear in place — nothing on screen moves when a
@@ -56,21 +56,23 @@ DECISION: first Rewind at 20–30 minutes as simulated, or stretch toward 45?
 
 One spendable resource, Time, in seconds, displayed as a duration. Costs are
 paid in Time: every purchase is literally spending the thing being made.
+Generator tiers are timekeeping devices, not literal units: production grows
+~8-14x per tier for pacing, so names carry no unit expectation to violate.
 
 | Tier | Base cost | Base production |
 |---|---|---|
-| Second Hand | 15s | 1 s/s |
-| Minute Hand | 600s | 8 s/s |
-| Hour Hand | 6,600s | 110 s/s |
-| Day Cycle | 72,000s | 1,500 s/s |
-| Lunar Cycle | 780,000s | 20,000 s/s |
-| Annual Orbit | 8.4M s | 260,000 s/s |
+| Pendulum | 15s | 1 s/s |
+| Hourglass | 600s | 8 s/s |
+| Clock Tower | 6,600s | 110 s/s |
+| Calendar | 72,000s | 1,500 s/s |
+| Observatory | 780,000s | 20,000 s/s |
+| Orrery | 8.4M s | 260,000 s/s |
 | Glacier | 120M s | 4,000,000 s/s |
 
 Cost growth 1.15× per unit; bulk cost is the geometric series; Max solves by
 logarithm. **Resonance:** every 10 owned of a tier multiplies that tier by
 1.5, stacking (20 owned = 2.25×). Doubling was simulated and rejected: low
-tiers dominated and Lunar Cycle+ were never bought.
+tiers dominated and Observatory+ were never bought.
 
 **Tick:** `tickValue = (1 + 0.01 × productionPerSecond) × clickMultipliers`.
 Clicking never becomes pointless and is never required.
@@ -105,7 +107,7 @@ Branches (nodes in order, cost in Paradox):
 - **Acceleration** (active): A1 Tick scaling 1%→2% (1); A2 critical Ticks,
   5% for ×10 (2); A3 Warp grants 180s, cap +5 (2); A4 flattened cycle peak (3).
 - **Patience** (idle/offline): P1 offline 50%→75% (1); P2 offline cap
-  8h→16h (2); P3 start with 10 Second Hands + 2 Minute Hands (2);
+  8h→16h (2); P3 start with 10 Pendulums + 2 Hourglasses (2);
   P4 +50% while tab hidden (3).
 - **Chronology** (automation): C1 auto-buy cheapest generator (1);
   C2 auto-buy upgrades (2); C3 Resonance threshold 10→9 (2);
