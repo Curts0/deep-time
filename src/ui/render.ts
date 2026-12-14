@@ -1,8 +1,8 @@
 import { Decimal } from '../core/decimal';
-import { GENERATORS, productionPerSecond, unitCost } from '../core/economy';
+import { GENERATORS, modifiersFromState, productionPerSecond, resonanceMultiplier, unitCost } from '../core/economy';
 import type { GameState } from '../core/state';
 import { tierRevealed } from '../core/unlocks';
-import { formatDuration, formatRate } from './format';
+import { formatDuration, formatPerSecond, formatRate } from './format';
 
 let buyHandler: ((tier: number) => void) | null = null;
 
@@ -47,14 +47,23 @@ export function render(state: GameState, refs: UiRefs): void {
     : state.runTotalEarned.toNumber() >= 2
       ? 'No auto-production yet - buy a Second Hand to start the clock.'
       : '';
+  const modifiers = modifiersFromState(state);
   const rows = GENERATORS.map((tier, i) => {
     if (!tierRevealed(i, state.runTotalEarned)) return '';
     const owned = state.generators[i] ?? 0;
     const cost = unitCost(tier, owned);
     const affordable = state.balance.gte(cost);
+    // Effective rate includes Resonance and tier upgrades; base rate alone
+    // understates what each unit actually produces once milestones land.
+    const effectiveEach = tier.baseProduction * resonanceMultiplier(owned) * (modifiers.tierMultipliers[i] ?? 1);
+    const tierTotal = effectiveEach * owned;
+    const share = production.toNumber() > 0 ? Math.round((tierTotal / production.toNumber()) * 100) : 0;
+    const rateLine = owned > 0
+      ? `${formatPerSecond(Decimal.from(effectiveEach))} each - ${formatPerSecond(Decimal.from(tierTotal))} total (${share}%)`
+      : `${formatPerSecond(Decimal.from(tier.baseProduction))} each`;
     return `<div class="row">
       <span>${tier.name} <strong>${owned}</strong><br>
-      <small>${formatDuration(Decimal.from(tier.baseProduction))}/s each</small></span>
+      <small>${rateLine}</small></span>
       <button type="button" data-tier="${i}" ${affordable ? '' : 'disabled'}>
         ${affordable ? 'Buy' : 'Need'} ${formatDuration(cost)}
       </button>

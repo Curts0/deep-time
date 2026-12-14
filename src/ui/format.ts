@@ -35,3 +35,10 @@ export function formatRate(perSecond: Decimal): string {
     : 'vast';
   return `${formatDuration(perSecond)}/s (${multipleText} real time)`;
 }
+
+/** Per-second rate with fractional seconds kept: 3.38s/s, 12.0s/s, 25.0m/s. */
+export function formatPerSecond(perSecond: Decimal): string {
+  const value = perSecond.toNumber();
+  if (Number.isFinite(value) && value < 60) return `${sig3(value)}s/s`;
+  return `${formatDuration(perSecond)}/s`;
+}

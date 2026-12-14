@@ -76,3 +76,12 @@ describe('formatting and saves', () => {
     expect(importSave(exported.slice(0, -3))).toBeNull();
   });
 });
+
+import { formatPerSecond } from '../src/ui/format';
+describe('per-second formatting', () => {
+  it('keeps fractional seconds for effective rates', () => {
+    expect(formatPerSecond(Decimal.from(3.375))).toBe('3.38s/s');
+    expect(formatPerSecond(Decimal.from(12))).toBe('12.0s/s');
+    expect(formatPerSecond(Decimal.from(1500))).toBe('25.0m/s');
+  });
+});
