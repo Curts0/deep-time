@@ -1,0 +1,58 @@
+import { GENERATORS, productionPerSecond, unitCost } from '../core/economy';
+import type { GameState } from '../core/state';
+import { tierRevealed } from '../core/unlocks';
+import { formatDuration, formatRate } from './format';
+
+export interface UiRefs {
+  counter: HTMLElement;
+  rate: HTMLElement;
+  tickButton: HTMLButtonElement;
+  generators: HTMLElement;
+  canvas: HTMLCanvasElement;
+}
+
+/** M0 skeleton UI: counter, Tick button, generator rows as they reveal. */
+export function buildUi(root: HTMLElement, onTick: () => void, onBuy: (tier: number) => void): UiRefs {
+  root.innerHTML = `
+    <section class="panel">
+      <canvas id="clock" width="220" height="220" aria-hidden="true"></canvas>
+      <div id="counter" class="counter" aria-live="off">0s</div>
+      <div id="rate" class="rate"></div>
+      <button id="tick" type="button">Tick</button>
+    </section>
+    <section class="panel" id="generators" aria-label="Generators"></section>
+  `;
+  const tickButton = root.querySelector<HTMLButtonElement>('#tick');
+  const counter = root.querySelector<HTMLElement>('#counter');
+  const rate = root.querySelector<HTMLElement>('#rate');
+  const generators = root.querySelector<HTMLElement>('#generators');
+  const canvas = root.querySelector<HTMLCanvasElement>('#clock');
+  if (!tickButton || !counter || !rate || !generators || !canvas) {
+    throw new Error('UI failed to build');
+  }
+  tickButton.addEventListener('click', onTick);
+  generators.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-tier]');
+    if (button) onBuy(Number(button.dataset.tier));
+  });
+  return { counter, rate, tickButton, generators, canvas };
+}
+
+export function render(state: GameState, refs: UiRefs): void {
+  refs.counter.textContent = formatDuration(state.balance);
+  const production = productionPerSecond(state);
+  refs.rate.textContent = state.runTotalEarned.toNumber() >= 60 ? formatRate(production) : '';
+  const rows = GENERATORS.map((tier, i) => {
+    if (!tierRevealed(i, state.runTotalEarned)) return '';
+    const owned = state.generators[i] ?? 0;
+    const cost = unitCost(tier, owned);
+    const affordable = state.balance.gte(cost);
+    return `<div class="row">
+      <span>${tier.name} <strong>${owned}</strong></span>
+      <button type="button" data-tier="${i}" ${affordable ? '' : 'disabled'}>
+        Buy - ${formatDuration(cost)}
+      </button>
+    </div>`;
+  }).join('');
+  if (refs.generators.innerHTML !== rows) refs.generators.innerHTML = rows;
+}

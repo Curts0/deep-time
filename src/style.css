@@ -1,0 +1,76 @@
+/* Minimal-instrument direction (SPEC.md decision 2, provisional). */
+:root {
+  color-scheme: dark;
+  --bg: #101014;
+  --panel: #17171d;
+  --text: #e8e3d8;
+  --muted: #9a958a;
+  --accent: #d8b25c;
+  --border: #2a2a33;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+#app {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+@media (min-width: 760px) {
+  #app { grid-template-columns: 1fr 1fr; }
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem;
+  text-align: center;
+}
+
+#clock { color: var(--muted); max-width: 100%; }
+
+.counter { font-size: 2.5rem; margin: 0.5rem 0 0; }
+.rate { color: var(--muted); min-height: 1.2em; margin-bottom: 1rem; }
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 1.2rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { color: var(--muted); cursor: default; }
+
+#tick { font-size: 1.25rem; padding: 0.8rem 2.5rem; }
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

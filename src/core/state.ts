@@ -1,0 +1,35 @@
+import { Decimal } from './decimal';
+
+export interface GameState {
+  version: 1;
+  balance: Decimal;
+  runTotalEarned: Decimal;
+  lifetimeTotalEarned: Decimal;
+  generators: number[];
+  upgrades: string[];
+  warpCharges: number;
+  cyclePhaseSeconds: number;
+  paradox: { total: number; spent: string[] };
+  rewinds: number;
+  seenUnlocks: string[];
+  settings: { buyAmount: 1 | 10 | 100 | 'max'; notation: 'duration' | 'scientific' };
+  stats: { ticks: number; playSeconds: number };
+}
+
+export function initialState(): GameState {
+  return {
+    version: 1,
+    balance: Decimal.zero(),
+    runTotalEarned: Decimal.zero(),
+    lifetimeTotalEarned: Decimal.zero(),
+    generators: [0, 0, 0, 0, 0, 0, 0],
+    upgrades: [],
+    warpCharges: 0,
+    cyclePhaseSeconds: 0,
+    paradox: { total: 0, spent: [] },
+    rewinds: 0,
+    seenUnlocks: [],
+    settings: { buyAmount: 1, notation: 'duration' },
+    stats: { ticks: 0, playSeconds: 0 },
+  };
+}
