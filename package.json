@@ -13,6 +13,7 @@
     "sim": "tsx tools/sim.ts"
   },
   "devDependencies": {
+    "jsdom": "^31.3.0",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",

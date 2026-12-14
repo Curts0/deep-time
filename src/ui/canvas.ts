@@ -7,7 +7,7 @@ export function drawClock(canvas: HTMLCanvasElement, totalSeconds: number): void
   const cy = height / 2;
   const radius = Math.min(width, height) / 2 - 8;
   ctx.clearRect(0, 0, width, height);
-  ctx.strokeStyle = 'currentColor';
+  ctx.strokeStyle = '#ffffff'; // canvas does not resolve currentColor reliably
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);

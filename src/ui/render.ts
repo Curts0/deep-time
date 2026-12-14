@@ -4,6 +4,8 @@ import type { GameState } from '../core/state';
 import { tierRevealed } from '../core/unlocks';
 import { formatDuration, formatRate } from './format';
 
+let buyHandler: ((tier: number) => void) | null = null;
+
 export interface UiRefs {
   counter: HTMLElement;
   rate: HTMLElement;
@@ -33,10 +35,7 @@ export function buildUi(root: HTMLElement, onTick: () => void, onBuy: (tier: num
     throw new Error('UI failed to build');
   }
   tickButton.addEventListener('click', onTick);
-  generators.addEventListener('click', (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-tier]');
-    if (button) onBuy(Number(button.dataset.tier));
-  });
+  buyHandler = onBuy;
   return { counter, rate, tickButton, generators, canvas };
 }
 
@@ -67,5 +66,8 @@ export function render(state: GameState, refs: UiRefs): void {
   if (refs.lastGeneratorRows !== rows) {
     refs.generators.innerHTML = rows;
     refs.lastGeneratorRows = rows;
+    refs.generators.querySelectorAll<HTMLButtonElement>('button[data-tier]').forEach((button) => {
+      button.addEventListener('click', () => buyHandler?.(Number(button.dataset.tier)));
+    });
   }
 }
