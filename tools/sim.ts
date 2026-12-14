@@ -32,8 +32,9 @@ function earn(state: GameState, amount: Decimal): void {
   state.lifetimeTotalEarned = state.lifetimeTotalEarned.add(amount);
 }
 
-function simulate(persona: Persona): Map<string, number> {
+function simulate(persona: Persona, setup?: (state: GameState) => void): Map<string, number> {
   const state = initialState();
+  setup?.(state);
   const reached = new Map<string, number>();
   for (let t = 1; t <= 200_000 && state.runTotalEarned.toNumber() < 31_536_000; t += 1) {
     const production = productionPerSecond(state);
@@ -104,4 +105,19 @@ for (const persona of PERSONAS) {
     return `${label}: ${t === undefined ? 'not reached' : `${(t / 60).toFixed(1)} min`}`;
   });
   console.log(`${persona.name.padEnd(7)} ${cells.join('  ')}`);
+}
+
+// Run two after a 1y Rewind: 5 Paradox unspent (+50% production),
+// unlocks already visible. Exit criterion: reaches 1d faster than run one.
+for (const persona of PERSONAS) {
+  const reached = simulate(persona, (state) => {
+    state.paradox = { total: 5, spent: [] };
+    state.seenUnlocks = ['rate-line', 'upgrades', 'buy-x10', 'cycles', 'warp', 'rewind-preview'];
+    state.rewinds = 1;
+  });
+  const cells = MILESTONES.map(([label]) => {
+    const t = reached.get(label);
+    return `${label}: ${t === undefined ? 'not reached' : `${(t / 60).toFixed(1)} min`}`;
+  });
+  console.log(`${(persona.name + ' r2').padEnd(7)} ${cells.join('  ')}`);
 }

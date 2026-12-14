@@ -11,6 +11,7 @@ export interface GameState {
   warpProgressSeconds: number;
   cyclePhaseSeconds: number;
   paradox: { total: number; spent: string[] };
+  startingGeneratorsGranted: boolean;
   rewinds: number;
   seenUnlocks: string[];
   settings: { buyAmount: 1 | 10 | 100 | 'max'; notation: 'duration' | 'scientific' };
@@ -29,6 +30,7 @@ export function initialState(): GameState {
     warpProgressSeconds: 0,
     cyclePhaseSeconds: 0,
     paradox: { total: 0, spent: [] },
+    startingGeneratorsGranted: false,
     rewinds: 0,
     seenUnlocks: [],
     settings: { buyAmount: 1, notation: 'duration' },

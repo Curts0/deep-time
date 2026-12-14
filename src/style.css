@@ -152,3 +152,9 @@ body { font-variant-numeric: tabular-nums; }
 #generators .row { min-height: 5.75rem; }
 #upgrade-rows .row, #warp .row { min-height: 3.75rem; }
 .buy-amounts button { flex: 0 0 4.5rem; text-align: center; }
+
+.paradox-heading { margin-top: 1.25rem; }
+#paradox-rows .row { min-height: 3.75rem; }
+#rewind-button { width: 100%; }
+#rewind-confirm { margin-top: 0.75rem; display: grid; gap: 0.5rem; }
+#rewind-confirm[hidden] { display: none; }

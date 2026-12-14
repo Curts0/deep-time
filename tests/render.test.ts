@@ -11,6 +11,8 @@ function callbacks(overrides: Partial<UiCallbacks> = {}): UiCallbacks {
     onBuyUpgrade: vi.fn(),
     onSetBuyAmount: vi.fn(),
     onWarp: vi.fn(),
+    onRewind: vi.fn(),
+    onBuyParadox: vi.fn(),
     onExport: vi.fn(() => 'export-string'),
     onImport: vi.fn(() => true),
     onReset: vi.fn(),

@@ -1,5 +1,5 @@
 import './style.css';
-import { advance, applyOffline, buyGenerator, buyUpgrade, spendWarp, tick } from './core/actions';
+import { advance, applyOffline, buyGenerator, buyParadoxNode, buyUpgrade, rewind, spendWarp, tick } from './core/actions';
 import { initialState, type GameState } from './core/state';
 import { updateSeenUnlocks } from './core/unlocks';
 import {
@@ -41,6 +41,17 @@ const refs = buildUi(root, {
   onWarp: () => {
     spendWarp(state);
     updateSeenUnlocks(state);
+    render(state, refs);
+  },
+  onRewind: () => {
+    if (rewind(state) !== null) {
+      updateSeenUnlocks(state);
+      saveToStorage(state, window.localStorage);
+      render(state, refs);
+    }
+  },
+  onBuyParadox: (nodeId) => {
+    buyParadoxNode(state, nodeId);
     render(state, refs);
   },
   onSetBuyAmount: (amount) => {
@@ -108,7 +119,7 @@ document.addEventListener('visibilitychange', () => {
     hiddenAt = Date.now();
     if (!resetting) saveToStorage(state, window.localStorage);
   } else if (hiddenAt !== null) {
-    const summary = applyOffline(state, hiddenAt, Date.now());
+    const summary = applyOffline(state, hiddenAt, Date.now(), true);
     hiddenAt = null;
     updateSeenUnlocks(state);
     render(state, refs);

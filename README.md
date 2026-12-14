@@ -5,13 +5,14 @@ and one button (**Tick**, +1 second), then layers in generators, day/night
 Cycles, bankable Warp, and a prestige reset — **Rewind** — as the player
 progresses.
 
-Status: **M2 cycles/warp/offline**. Counter, Tick, 7 generator tiers with Resonance
+Status: **M3 rewind/paradox**. Counter, Tick, 7 generator tiers with Resonance
 progress, 14 upgrades, buy x1/x10/x100/Max on the unlock schedule,
 Cycles (day/night production wave with sun arc and noon countdown),
-Warp charges, offline progress with summary dialog, autosave, save
+Warp charges, offline progress with summary dialog, Rewind prestige
+with a 12-node Paradox tree (free respec each run), autosave, save
 export/import, and a typed-confirmation reset under Settings / save.
-The full v1 design is in [SPEC.md](SPEC.md); milestones M3–M5 (Rewind,
-presentation, playtest) build the rest.
+The full v1 design is in [SPEC.md](SPEC.md); milestones M4–M5
+(presentation, playtest) build the rest.
 
 Play (once GitHub Pages is enabled): https://curts0.github.io/deep-time/
 

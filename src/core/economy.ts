@@ -71,9 +71,10 @@ export function tierProduction(
   tier: GeneratorTier,
   owned: number,
   tierMultiplier = 1,
+  resonanceEvery = RESONANCE_EVERY,
 ): Decimal {
   return Decimal.from(
-    tier.baseProduction * owned * resonanceMultiplier(owned) * tierMultiplier,
+    tier.baseProduction * owned * resonanceMultiplier(owned, resonanceEvery) * tierMultiplier,
   );
 }
 
@@ -84,7 +85,11 @@ export function productionPerSecond(state: GameState, mods: ProductionModifiers 
     const owned = state.generators[i] ?? 0;
     if (owned > 0) {
       total = total.add(
-        tierProduction(tier, owned, (base.tierMultipliers[i] ?? 1) * (mods.tierMultipliers?.[i] ?? 1)),
+        tierProduction(
+          tier, owned,
+          (base.tierMultipliers[i] ?? 1) * (mods.tierMultipliers?.[i] ?? 1),
+          resonanceEvery(state),
+        ),
       );
     }
   });
@@ -115,9 +120,13 @@ export function cycleAmplitude(state: GameState): number {
 
 /** Current cycle multiplier, or 1 before Cycles unlock. */
 export function currentCycleMultiplier(state: GameState): number {
-  return cyclesUnlocked(state)
-    ? cycleMultiplier(state.cyclePhaseSeconds, cycleAmplitude(state))
-    : 1;
+  if (!cyclesUnlocked(state)) return 1;
+  const amplitude = cycleAmplitude(state);
+  if (!hasParadoxNode(state, 'A4')) return cycleMultiplier(state.cyclePhaseSeconds, amplitude);
+  // A4 flattened peak: positive half of the wave uses sqrt(sin), so noon
+  // is a broad plateau instead of a sharp peak. Trough unchanged.
+  const sin = Math.sin((2 * Math.PI * state.cyclePhaseSeconds) / CYCLE_PERIOD_SECONDS);
+  return 1 + amplitude * (sin > 0 ? Math.sqrt(sin) : sin);
 }
 
 /** Production including the cycle wave. Offline grants use the base rate. */
@@ -194,7 +203,7 @@ export function upgradeUnlocked(upgrade: Upgrade, state: GameState): boolean {
 
 export function modifiersFromState(state: GameState): Required<ProductionModifiers> & { clickMultiplier: number } {
   const tierMultipliers = GENERATORS.map(() => 1);
-  let globalMultiplier = 1 + 0.1 * Math.max(0, state.paradox.total - state.paradox.spent.length);
+  let globalMultiplier = 1 + 0.1 * unspentParadox(state);
   let clickMultiplier = 1;
   for (const id of state.upgrades) {
     const upgrade = UPGRADES.find((u) => u.id === id);
@@ -206,4 +215,75 @@ export function modifiersFromState(state: GameState): Required<ProductionModifie
     }
   }
   return { globalMultiplier, tierMultipliers, cycleMultiplier: 1, clickMultiplier };
+}
+
+
+export interface ParadoxNode {
+  id: string;
+  branch: 'Acceleration' | 'Patience' | 'Chronology';
+  name: string;
+  cost: number;
+  description: string;
+}
+
+/** 12 Paradox nodes (SPEC.md section 5), bought in branch order. */
+export const PARADOX_NODES: ParadoxNode[] = [
+  { id: 'A1', branch: 'Acceleration', name: 'Longer Lever', cost: 1, description: 'Tick scaling 1% to 2% of production' },
+  { id: 'A2', branch: 'Acceleration', name: 'Critical Mass', cost: 2, description: 'Ticks have 5% chance to crit for x10' },
+  { id: 'A3', branch: 'Acceleration', name: 'Deep Warp', cost: 2, description: 'Warp grants 180s, charge cap +5' },
+  { id: 'A4', branch: 'Acceleration', name: 'High Noon', cost: 3, description: 'Flattened cycle peak: broad noon plateau' },
+  { id: 'P1', branch: 'Patience', name: 'Slow Drip', cost: 1, description: 'Offline rate 50% to 75%' },
+  { id: 'P2', branch: 'Patience', name: 'Long Sleep', cost: 2, description: 'Offline cap 8h to 16h' },
+  { id: 'P3', branch: 'Patience', name: 'Head Start', cost: 2, description: 'Start each run with 10 Pendulums + 2 Hourglasses' },
+  { id: 'P4', branch: 'Patience', name: 'Background Hum', cost: 3, description: '+50% earnings while tab hidden' },
+  { id: 'C1', branch: 'Chronology', name: 'Auto-Buyer', cost: 1, description: 'Auto-buy cheapest generator' },
+  { id: 'C2', branch: 'Chronology', name: 'Auto-Upgrader', cost: 2, description: 'Auto-buy upgrades when affordable' },
+  { id: 'C3', branch: 'Chronology', name: 'Early Resonance', cost: 2, description: 'Resonance every 9 owned instead of 10' },
+  { id: 'C4', branch: 'Chronology', name: 'Peak Warp', cost: 3, description: 'Auto-Warp at cycle peak when charges full' },
+];
+
+export function hasParadoxNode(state: GameState, id: string): boolean {
+  return state.paradox.spent.includes(id);
+}
+
+export function unspentParadox(state: GameState): number {
+  const spent = state.paradox.spent.reduce(
+    (sum, id) => sum + (PARADOX_NODES.find((n) => n.id === id)?.cost ?? 0), 0,
+  );
+  return Math.max(0, state.paradox.total - spent);
+}
+
+/** Previous node in the same branch must be owned first. */
+export function paradoxNodeAvailable(state: GameState, node: ParadoxNode): boolean {
+  if (hasParadoxNode(state, node.id)) return false;
+  const branch = PARADOX_NODES.filter((n) => n.branch === node.branch);
+  const index = branch.findIndex((n) => n.id === node.id);
+  const previous = branch[index - 1];
+  return previous === undefined || hasParadoxNode(state, previous.id);
+}
+
+export function resonanceEvery(state: GameState): number {
+  return hasParadoxNode(state, 'C3') ? 9 : RESONANCE_EVERY;
+}
+
+export function warpCap(state: GameState): number {
+  return WARP_CAP + (hasParadoxNode(state, 'A3') ? 5 : 0);
+}
+
+export function warpGrantSeconds(state: GameState): number {
+  return hasParadoxNode(state, 'A3') ? 180 : WARP_GRANT_SECONDS;
+}
+
+export const REWIND_UNLOCK_SECONDS = 2_592_000; // 30d total earned
+
+export function rewindUnlocked(state: GameState): boolean {
+  return state.seenUnlocks.includes('rewind-preview')
+    || state.runTotalEarned.toNumber() >= REWIND_UNLOCK_SECONDS
+    || state.paradox.total > 0;
+}
+
+/** Run total needed for the next Paradox point beyond the current gain. */
+export function nextParadoxAt(runTotalEarned: Decimal): number {
+  const gain = paradoxGain(runTotalEarned);
+  return YEAR_SECONDS * ((gain + 1) / 5) ** 2;
 }

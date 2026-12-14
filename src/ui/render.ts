@@ -1,10 +1,8 @@
 import { Decimal } from '../core/decimal';
 import {
   GENERATORS,
-  WARP_CAP,
-  WARP_GRANT_SECONDS,
+  PARADOX_NODES,
   WARP_ONLINE_SECONDS_PER_CHARGE,
-  RESONANCE_EVERY,
   UPGRADES,
   bulkCost,
   currentCycleMultiplier,
@@ -12,10 +10,18 @@ import {
   effectiveProduction,
   maxAffordable,
   modifiersFromState,
+  nextParadoxAt,
+  paradoxGain,
+  paradoxNodeAvailable,
   productionPerSecond,
+  resonanceEvery,
   resonanceMultiplier,
+  rewindUnlocked,
   secondsToNoon,
+  unspentParadox,
   upgradeUnlocked,
+  warpCap,
+  warpGrantSeconds,
   warpUnlocked,
   type Upgrade,
 } from '../core/economy';
@@ -31,6 +37,8 @@ export interface UiCallbacks {
   onBuyUpgrade: (upgradeId: string) => void;
   onSetBuyAmount: (amount: BuyAmount) => void;
   onWarp: () => void;
+  onRewind: () => void;
+  onBuyParadox: (nodeId: string) => void;
   onExport: () => string;
   onImport: (text: string) => boolean;
   onReset: () => void;
@@ -51,6 +59,13 @@ export interface UiRefs {
   warpPanel: HTMLElement;
   warpText: HTMLElement;
   warpButton: HTMLButtonElement;
+  rewindPanel: HTMLElement;
+  rewindText: HTMLElement;
+  rewindButton: HTMLButtonElement;
+  rewindConfirm: HTMLElement;
+  paradoxText: HTMLElement;
+  paradoxRowsEl: HTMLElement;
+  paradoxRowEls: Map<string, RowRefs>;
   offlineDialog: HTMLDialogElement;
   offlineText: HTMLElement;
   upgradeRowsEl: HTMLElement;
@@ -197,6 +212,19 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
           <button id="warp-button" type="button">Warp</button>
         </div>
       </section>
+      <section class="panel" id="rewind" aria-label="Rewind and Paradox" hidden>
+        <h2>Rewind</h2>
+        <p id="rewind-text" class="muted"></p>
+        <button id="rewind-button" type="button">Rewind</button>
+        <div id="rewind-confirm" hidden>
+          <p>Reset Time, generators, and upgrades? Paradox, Warp charges, and unlocks persist. Spent Paradox is refunded.</p>
+          <button id="rewind-yes" type="button">Rewind now</button>
+          <button id="rewind-no" type="button">Cancel</button>
+        </div>
+        <h2 class="paradox-heading">Paradox</h2>
+        <p id="paradox-text" class="muted"></p>
+        <div id="paradox-rows"></div>
+      </section>
       <section class="panel" id="upgrades" aria-label="Upgrades">
         <h2>Upgrades</h2>
         <div id="upgrade-rows"></div>
@@ -221,16 +249,28 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
   const warpPanel = root.querySelector<HTMLElement>('#warp');
   const warpText = root.querySelector<HTMLElement>('#warp-text');
   const warpButton = root.querySelector<HTMLButtonElement>('#warp-button');
+  const rewindPanel = root.querySelector<HTMLElement>('#rewind');
+  const rewindText = root.querySelector<HTMLElement>('#rewind-text');
+  const rewindButton = root.querySelector<HTMLButtonElement>('#rewind-button');
+  const rewindConfirm = root.querySelector<HTMLElement>('#rewind-confirm');
+  const paradoxText = root.querySelector<HTMLElement>('#paradox-text');
+  const paradoxRowsEl = root.querySelector<HTMLElement>('#paradox-rows');
   const offlineDialog = root.querySelector<HTMLDialogElement>('#offline-dialog');
   const offlineText = root.querySelector<HTMLElement>('#offline-text');
   const upgradeRowsEl = root.querySelector<HTMLElement>('#upgrade-rows');
   const upgradeNote = root.querySelector<HTMLElement>('#upgrade-note');
   const canvas = root.querySelector<HTMLCanvasElement>('#clock');
-  if (!tickButton || !counter || !rate || !buyAmounts || !generators || !upgrades || !upgradeRowsEl || !upgradeNote || !canvas || !cyclePanel || !cycleCanvas || !cycleText || !warpPanel || !warpText || !warpButton || !offlineDialog || !offlineText) {
+  if (!tickButton || !counter || !rate || !buyAmounts || !generators || !upgrades || !upgradeRowsEl || !upgradeNote || !canvas || !cyclePanel || !cycleCanvas || !cycleText || !warpPanel || !warpText || !warpButton || !offlineDialog || !offlineText || !rewindPanel || !rewindText || !rewindButton || !rewindConfirm || !paradoxText || !paradoxRowsEl) {
     throw new Error('UI failed to build');
   }
   tickButton.addEventListener('click', callbacks.onTick);
   warpButton.addEventListener('click', callbacks.onWarp);
+  rewindButton.addEventListener('click', () => { rewindConfirm.hidden = false; });
+  root.querySelector('#rewind-no')?.addEventListener('click', () => { rewindConfirm.hidden = true; });
+  root.querySelector('#rewind-yes')?.addEventListener('click', () => {
+    rewindConfirm.hidden = true;
+    callbacks.onRewind();
+  });
   root.querySelector('#offline-collect')?.addEventListener('click', () => offlineDialog.close());
   buyAmounts.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-amount]');
@@ -270,6 +310,8 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
   return {
     counter, rate, tickButton, buyAmounts, generators, upgrades, canvas, callbacks,
     cyclePanel, cycleCanvas, cycleText, warpPanel, warpText, warpButton,
+    rewindPanel, rewindText, rewindButton, rewindConfirm, paradoxText, paradoxRowsEl,
+    paradoxRowEls: new Map(),
     offlineDialog, offlineText, upgradeRowsEl, upgradeNote,
     generatorRowEls: new Map(), upgradeRowEls: new Map(),
   };
@@ -307,7 +349,9 @@ export function render(state: GameState, refs: UiRefs): void {
   let teasedNextTier = false;
   const generatorItems: RowItem[] = [];
   GENERATORS.forEach((tier, i) => {
-    if (!tierRevealed(i, state.runTotalEarned)) {
+    const revealTotal = state.lifetimeTotalEarned.toNumber() > state.runTotalEarned.toNumber()
+      ? state.lifetimeTotalEarned : state.runTotalEarned;
+    if (!tierRevealed(i, revealTotal)) {
       if (teasedNextTier) return;
       teasedNextTier = true;
       generatorItems.push({
@@ -324,18 +368,19 @@ export function render(state: GameState, refs: UiRefs): void {
     // Effective rate includes Resonance and tier upgrades; base rate alone
     // understates what each unit actually produces once milestones land.
     const effectiveEach =
-      tier.baseProduction * resonanceMultiplier(owned) * (modifiers.tierMultipliers[i] ?? 1);
+      tier.baseProduction * resonanceMultiplier(owned, resonanceEvery(state)) * (modifiers.tierMultipliers[i] ?? 1);
     const tierTotal = effectiveEach * owned;
     const share = production.toNumber() > 0 ? Math.round((tierTotal / production.toNumber()) * 100) : 0;
     const rateLine =
       owned > 0
         ? `${formatPerSecond(Decimal.from(effectiveEach))} each, ${formatPerSecond(Decimal.from(tierTotal))} total (${share}%)`
         : `${formatPerSecond(Decimal.from(tier.baseProduction))} each`;
-    const nextResonance = (Math.floor(owned / RESONANCE_EVERY) + 1) * RESONANCE_EVERY;
+    const every = resonanceEvery(state);
+    const nextResonance = (Math.floor(owned / every) + 1) * every;
     const resonanceLine =
       owned > 0
         ? `<br><small>Resonance ${owned}/${nextResonance} \u2192 x1.5</small>
-           <span class="progress"><span style="width:${((owned % RESONANCE_EVERY) / RESONANCE_EVERY) * 100}%"></span></span>`
+           <span class="progress"><span style="width:${((owned % every) / every) * 100}%"></span></span>`
         : '';
     const eta =
       !affordable && effective.toNumber() > 0
@@ -366,14 +411,48 @@ export function render(state: GameState, refs: UiRefs): void {
   refs.warpPanel.hidden = !showWarp;
   if (showWarp) {
     const nextIn = Math.ceil(WARP_ONLINE_SECONDS_PER_CHARGE - state.warpProgressSeconds);
-    const pips = '●'.repeat(state.warpCharges) + '○'.repeat(Math.max(0, WARP_CAP - state.warpCharges));
-    const text = `${pips} ${state.warpCharges}/${WARP_CAP} charges` +
-      (state.warpCharges >= WARP_CAP ? ' - full' : ` - next in ${nextIn}s`);
+    const cap = warpCap(state);
+    const pips = '●'.repeat(state.warpCharges) + '○'.repeat(Math.max(0, cap - state.warpCharges));
+    const text = `${pips} ${state.warpCharges}/${cap} charges` +
+      (state.warpCharges >= cap ? ' - full' : ` - next in ${nextIn}s`);
     if (refs.warpText.textContent !== text) refs.warpText.textContent = text;
-    const grant = effective.mul(WARP_GRANT_SECONDS);
+    const grant = effective.mul(warpGrantSeconds(state));
     const label = `Warp +${formatDuration(grant)}`;
     if (refs.warpButton.textContent !== label) refs.warpButton.textContent = label;
     refs.warpButton.disabled = state.warpCharges <= 0;
+  }
+
+  // Rewind preview + Paradox tree (30d total, or once Paradox exists).
+  const showRewind = rewindUnlocked(state);
+  refs.rewindPanel.hidden = !showRewind;
+  if (showRewind) {
+    const gain = paradoxGain(state.runTotalEarned);
+    const nextAt = nextParadoxAt(state.runTotalEarned);
+    const recommended = state.runTotalEarned.toNumber() >= 31_536_000;
+    const text = gain >= 1
+      ? `Rewinding now grants ${gain} Paradox. Next point at ${formatDuration(Decimal.from(nextAt))} total this run.` +
+        (recommended ? ' Recommended point reached.' : '')
+      : `Earn ${formatDuration(Decimal.from(nextAt))} total this run to gain your first Paradox.`;
+    if (refs.rewindText.textContent !== text) refs.rewindText.textContent = text;
+    const label = gain >= 1 ? `Rewind for ${gain} Paradox` : 'Rewind (locked)';
+    if (refs.rewindButton.textContent !== label) refs.rewindButton.textContent = label;
+    refs.rewindButton.disabled = gain < 1;
+    const unspent = unspentParadox(state);
+    const pText = `${unspent} unspent / ${state.paradox.total} total Paradox. ` +
+      `Unspent Paradox: +${unspent * 10}% production. Spent Paradox refunds on Rewind.`;
+    if (refs.paradoxText.textContent !== pText) refs.paradoxText.textContent = pText;
+    syncRows(refs.paradoxRowsEl, refs.paradoxRowEls, PARADOX_NODES.map((node) => {
+      const owned = state.paradox.spent.includes(node.id);
+      const available = paradoxNodeAvailable(state, node);
+      const affordable = unspent >= node.cost;
+      return {
+        key: node.id,
+        infoHtml: `${node.branch} ${node.id} - ${node.name}<br><small>${node.description}</small>`,
+        buttonLabel: owned ? 'Owned' : available ? `Buy ${node.cost} Paradox` : 'Locked',
+        disabled: owned || !available || !affordable,
+        onClick: () => refs.callbacks.onBuyParadox(node.id),
+      };
+    }));
   }
 
   if (!isUnlocked('upgrades', state.runTotalEarned, state.seenUnlocks)) {
