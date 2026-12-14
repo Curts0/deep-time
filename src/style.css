@@ -75,3 +75,38 @@ button:disabled { color: #9a9a9a; border-color: #555555; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+.column { display: grid; gap: 1rem; align-content: start; }
+.muted { color: var(--muted); }
+h2 { margin: 0 0 0.5rem; font-size: 1.1rem; text-align: left; }
+
+.buy-amounts { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
+.buy-amounts button.selected { background: #ffffff; color: #000000; font-weight: 700; }
+
+.row.locked { color: var(--muted); }
+.progress {
+  display: block;
+  height: 4px;
+  background: #333333;
+  border-radius: 2px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.progress > span { display: block; height: 100%; background: #ffffff; }
+
+.settings { margin-top: 1.5rem; text-align: left; }
+.settings summary { cursor: pointer; color: var(--muted); min-height: 44px; }
+.settings-body { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+.settings textarea,
+.settings input {
+  width: 100%;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem;
+  font: inherit;
+  margin-top: 0.3rem;
+}
+.settings hr { border: none; border-top: 1px solid var(--border); width: 100%; }
+#reset { border-color: #ffffff; }

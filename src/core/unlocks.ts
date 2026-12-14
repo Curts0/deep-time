@@ -27,3 +27,24 @@ export function tierRevealed(tierIndex: number, runTotalEarned: Decimal): boolea
   if (!tier) return false;
   return runTotalEarned.gte(Decimal.from(tier.baseCost * 0.1));
 }
+
+/** Record newly crossed unlocks so they stay visible in later runs. */
+export function updateSeenUnlocks(state: { runTotalEarned: Decimal; seenUnlocks: string[] }): string[] {
+  const newly: string[] = [];
+  for (const unlock of UNLOCKS) {
+    if (!state.seenUnlocks.includes(unlock.id) && state.runTotalEarned.gte(Decimal.from(unlock.atSeconds))) {
+      state.seenUnlocks.push(unlock.id);
+      newly.push(unlock.id);
+    }
+  }
+  return newly;
+}
+
+export type BuyAmount = 1 | 10 | 100 | 'max';
+
+/** Buy amounts unlock on schedule: x10 at 1h total, x100/Max at 30d total. */
+export function buyAmountUnlocked(amount: BuyAmount, runTotalEarned: Decimal, seen: string[]): boolean {
+  if (amount === 1) return true;
+  if (amount === 10) return isUnlocked('buy-x10', runTotalEarned, seen);
+  return isUnlocked('rewind-preview', runTotalEarned, seen);
+}

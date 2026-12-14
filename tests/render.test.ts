@@ -2,14 +2,28 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Decimal } from '../src/core/decimal';
 import { initialState } from '../src/core/state';
-import { buildUi, render } from '../src/ui/render';
+import { buildUi, render, type UiCallbacks } from '../src/ui/render';
+
+function callbacks(overrides: Partial<UiCallbacks> = {}): UiCallbacks {
+  return {
+    onTick: vi.fn(),
+    onBuy: vi.fn(),
+    onBuyUpgrade: vi.fn(),
+    onSetBuyAmount: vi.fn(),
+    onExport: vi.fn(() => 'export-string'),
+    onImport: vi.fn(() => true),
+    onReset: vi.fn(),
+    ...overrides,
+  };
+}
 
 describe('generator buy button', () => {
   it('survives repeated renders and fires onBuy when clicked', () => {
     const root = document.createElement('main');
+    root.id = 'app';
     document.body.append(root);
-    const onBuy = vi.fn();
-    const refs = buildUi(root, () => {}, onBuy);
+    const cb = callbacks();
+    const refs = buildUi(root, cb);
     const state = initialState();
     state.balance = Decimal.from(21);
     state.runTotalEarned = Decimal.from(21);
@@ -17,10 +31,40 @@ describe('generator buy button', () => {
     const button = root.querySelector<HTMLButtonElement>('button[data-tier="0"]');
     expect(button).not.toBeNull();
     expect(button?.disabled).toBe(false);
-    // Simulate many animation frames: the button node must not be replaced.
     for (let i = 0; i < 120; i += 1) render(state, refs);
     expect(root.querySelector('button[data-tier="0"]')).toBe(button);
     button?.click();
-    expect(onBuy).toHaveBeenCalledWith(0);
+    expect(cb.onBuy).toHaveBeenCalledWith(0, 1);
+  });
+
+  it('shows upgrades after 100s total and fires onBuyUpgrade', () => {
+    const root = document.createElement('main');
+    root.id = 'app';
+    document.body.append(root);
+    const cb = callbacks();
+    const refs = buildUi(root, cb);
+    const state = initialState();
+    state.balance = Decimal.from(500);
+    state.runTotalEarned = Decimal.from(500);
+    render(state, refs);
+    const button = root.querySelector<HTMLButtonElement>('button[data-upgrade="reinforced-tick"]');
+    expect(button).not.toBeNull();
+    button?.click();
+    expect(cb.onBuyUpgrade).toHaveBeenCalledWith('reinforced-tick');
+  });
+
+  it('reset requires typing RESET', () => {
+    const root = document.createElement('main');
+    root.id = 'app';
+    document.body.append(root);
+    const cb = callbacks();
+    buildUi(root, cb);
+    root.querySelector<HTMLButtonElement>('#reset')?.click();
+    root.querySelector<HTMLButtonElement>('#reset-yes')?.click();
+    expect(cb.onReset).not.toHaveBeenCalled();
+    const input = root.querySelector<HTMLInputElement>('#reset-input');
+    if (input) input.value = 'RESET';
+    root.querySelector<HTMLButtonElement>('#reset-yes')?.click();
+    expect(cb.onReset).toHaveBeenCalledOnce();
   });
 });

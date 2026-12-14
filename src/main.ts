@@ -1,7 +1,15 @@
 import './style.css';
-import { advance, buyGenerator, tick } from './core/actions';
-import { initialState } from './core/state';
-import { loadFromStorage, saveToStorage } from './persistence/save';
+import { advance, buyGenerator, buyUpgrade, tick } from './core/actions';
+import { initialState, type GameState } from './core/state';
+import { updateSeenUnlocks } from './core/unlocks';
+import {
+  BACKUP_KEY,
+  SAVE_KEY,
+  exportSave,
+  importSave,
+  loadFromStorage,
+  saveToStorage,
+} from './persistence/save';
 import { drawClock } from './ui/canvas';
 import { buildUi, render } from './ui/render';
 
@@ -9,14 +17,44 @@ const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('#app not found');
 
 const loaded = loadFromStorage(window.localStorage);
-const state = loaded?.state ?? initialState();
+let state: GameState = loaded?.state ?? initialState();
 // TODO(M2): offline-progress grant + summary dialog using offlineGrant().
+updateSeenUnlocks(state);
 
-const refs = buildUi(
-  root,
-  () => { tick(state); render(state, refs); },
-  (tier) => { buyGenerator(state, tier, 1); render(state, refs); },
-);
+const refs = buildUi(root, {
+  onTick: () => {
+    tick(state);
+    updateSeenUnlocks(state);
+    render(state, refs);
+  },
+  onBuy: (tier, count) => {
+    buyGenerator(state, tier, count);
+    render(state, refs);
+  },
+  onBuyUpgrade: (upgradeId) => {
+    buyUpgrade(state, upgradeId);
+    render(state, refs);
+  },
+  onSetBuyAmount: (amount) => {
+    state.settings.buyAmount = amount;
+    render(state, refs);
+  },
+  onExport: () => exportSave(state),
+  onImport: (text) => {
+    const imported = importSave(text);
+    if (!imported) return false;
+    state = imported.state;
+    updateSeenUnlocks(state);
+    saveToStorage(state, window.localStorage);
+    render(state, refs);
+    return true;
+  },
+  onReset: () => {
+    window.localStorage.removeItem(SAVE_KEY);
+    window.localStorage.removeItem(BACKUP_KEY);
+    window.location.reload();
+  },
+});
 
 // Fixed 100ms logic timestep through an accumulator: production is
 // identical at 30Hz and 144Hz. Frame delta clamped to 1s; longer gaps
@@ -34,6 +72,7 @@ function frame(now: number): void {
     accumulator -= STEP_MS;
     sinceSave += STEP_MS;
   }
+  updateSeenUnlocks(state);
   render(state, refs);
   drawClock(refs.canvas, state.balance.toNumber());
   if (sinceSave >= 15_000) {
