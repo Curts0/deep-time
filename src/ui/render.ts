@@ -169,7 +169,7 @@ function upgradeEffectText(upgrade: Upgrade): string {
 export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
   root.innerHTML = `
     <section class="panel">
-      <canvas id="clock" width="220" height="220" aria-hidden="true"></canvas>
+      <canvas id="clock" width="280" height="280" aria-hidden="true"></canvas>
       <div id="counter" class="counter">0s</div>
       <div id="rate" class="rate"></div>
       <button id="tick" type="button">Tick</button>

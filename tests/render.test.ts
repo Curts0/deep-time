@@ -96,3 +96,13 @@ describe('generator buy button', () => {
     expect(cb.onReset).toHaveBeenCalledOnce();
   });
 });
+
+import { clockStages } from '../src/ui/canvas';
+
+describe('evolving clock stages', () => {
+  it('shows one layer per tier owned, none at start', () => {
+    expect(clockStages([0, 0, 0, 0, 0, 0, 0])).toEqual([false, false, false, false, false, false, false]);
+    expect(clockStages([39, 15, 9, 1, 0, 0, 0])).toEqual([true, true, true, true, false, false, false]);
+    expect(clockStages([1, 1, 1, 1, 1, 1, 1]).every(Boolean)).toBe(true);
+  });
+});

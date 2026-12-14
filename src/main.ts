@@ -10,6 +10,7 @@ import {
   loadFromStorage,
   saveToStorage,
 } from './persistence/save';
+import { effectiveProduction } from './core/economy';
 import { drawClock } from './ui/canvas';
 import { buildUi, render, showOfflineSummary } from './ui/render';
 
@@ -82,6 +83,7 @@ const refs = buildUi(root, {
 // identical at 30Hz and 144Hz. Frame delta clamped to 1s; longer gaps
 // belong to the offline-progress path, not tick-by-tick simulation.
 const STEP_MS = 100;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let last = performance.now();
 let accumulator = 0;
 let sinceSave = 0;
@@ -96,7 +98,13 @@ function frame(now: number): void {
   }
   updateSeenUnlocks(state);
   render(state, refs);
-  drawClock(refs.canvas, state.balance.toNumber());
+  drawClock(refs.canvas, {
+    balanceSeconds: state.balance.toNumber(),
+    generators: state.generators,
+    cyclePhaseSeconds: state.cyclePhaseSeconds,
+    productionPerSecond: effectiveProduction(state).toNumber(),
+    nowSeconds: reducedMotion ? 0 : now / 1000,
+  });
   if (sinceSave >= 15_000 && !resetting) {
     saveToStorage(state, window.localStorage);
     sinceSave = 0;
