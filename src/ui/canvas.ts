@@ -53,18 +53,25 @@ export function drawClock(canvas: HTMLCanvasElement, view: ClockView): void {
   ctx.fillStyle = '#ffffff';
   ctx.lineWidth = 1.5;
 
-  // Glacier (tier 7): strata lines stacking at the base.
+  // Glacier (tier 7): strata lines stacking at the base, with cracks.
   if (stages[6]) {
+    ctx.strokeStyle = '#9a9a9a';
     const strata = Math.min(6, 2 + Math.floor(Math.log10((view.generators[6] ?? 1) + 1) * 3));
     for (let i = 0; i < strata; i += 1) {
       const y = height - 14 - i * 7;
       const half = 52 + i * 10;
       line(ctx, cx - half, y, cx + half, y);
+      // Diagonal crack hatches between strata.
+      for (let x = cx - half + 14; x < cx + half - 8; x += 26) {
+        line(ctx, x, y, x + 6, y + 5);
+      }
     }
+    ctx.strokeStyle = '#ffffff';
   }
 
-  // Orrery (tier 6): orbit rings with planets.
+  // Orrery (tier 6): orbit rings with planets, dimmed behind the dial.
   if (stages[5]) {
+    ctx.strokeStyle = '#777777';
     const rings: Array<[number, number, number]> = [
       [86, 0.11, 3],
       [102, -0.07, 4],
@@ -77,15 +84,17 @@ export function drawClock(canvas: HTMLCanvasElement, view: ClockView): void {
       const angle = view.nowSeconds * speed * Math.PI * 2 + r;
       circle(ctx, cx + Math.cos(angle) * r, cy + Math.sin(angle) * r * 0.82, planetR, true);
     }
+    ctx.strokeStyle = '#ffffff';
   }
 
   // Observatory (tier 5): dome arc, stars, moon phase from cycle.
   if (stages[4]) {
+    // Dome cap with telescope slit, sitting above the tower roof.
     ctx.beginPath();
-    ctx.arc(cx, cy, 80, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.arc(cx, 52, 40, Math.PI, 0);
     ctx.stroke();
-    line(ctx, cx - 80, cy - 20, cx - 88, cy - 20);
-    line(ctx, cx + 80, cy - 20, cx + 88, cy - 20);
+    line(ctx, cx - 46, 52, cx + 46, 52);
+    line(ctx, cx + 8, 14, cx + 8, 52);
     const stars: Array<[number, number]> = [[36, 34], [58, 20], [224, 28], [244, 52], [206, 16]];
     for (const [x, y] of stars) {
       line(ctx, x - 3, y, x + 3, y);
@@ -110,7 +119,8 @@ export function drawClock(canvas: HTMLCanvasElement, view: ClockView): void {
 
   // Clock Tower (tier 3): tower silhouette behind the dial.
   if (stages[2]) {
-    const half = 44;
+    ctx.strokeStyle = '#b5b5b5';
+    const half = 74;
     const top = cy - dialR - 26;
     const bottom = height - 44;
     line(ctx, cx - half, bottom, cx - half, top);
@@ -125,21 +135,24 @@ export function drawClock(canvas: HTMLCanvasElement, view: ClockView): void {
     ctx.stroke();
     line(ctx, cx - 12, bottom, cx - 12, bottom - 14);
     line(ctx, cx + 12, bottom, cx + 12, bottom - 14);
+    ctx.strokeStyle = '#ffffff';
   }
 
   // Calendar (tier 4): outer ring of 30 day-ticks filling with cycle.
   if (stages[3]) {
-    const ringR = dialR + 13;
+    const ringR = dialR + 19;
     const filled = Math.floor(phaseFrac * 30);
     for (let i = 0; i < 30; i += 1) {
       const angle = (i / 30) * Math.PI * 2 - Math.PI / 2;
-      const inner = ringR - (i < filled ? 7 : 4);
+      const inner = ringR - (i < filled ? 9 : 4);
+      ctx.strokeStyle = i < filled ? '#ffffff' : '#666666';
       line(
         ctx,
         cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner,
         cx + Math.cos(angle) * ringR, cy + Math.sin(angle) * ringR,
       );
     }
+    ctx.strokeStyle = '#ffffff';
   }
 
   // Pendulum (tier 1): swings under the dial, speed from production.
@@ -150,7 +163,7 @@ export function drawClock(canvas: HTMLCanvasElement, view: ClockView): void {
     const bx = cx + Math.sin(angle) * length;
     const by = cy + Math.cos(angle) * length;
     line(ctx, cx, cy, bx, by);
-    circle(ctx, bx, by, 9);
+    circle(ctx, bx, by, 9, true);
   }
 
   // Hourglass (tier 2): at the side, sand level from cycle phase.
