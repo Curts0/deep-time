@@ -123,3 +123,32 @@ dialog {
   max-width: min(90vw, 420px);
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+
+/* Layout stability: text changes every frame (counter, ETA countdowns,
+   cycle multiplier, button labels). Nothing may resize because of it.
+   - grid columns are minmax(0, 1fr) so long text cannot widen a panel
+   - buy buttons are fixed-width; labels change, boxes do not
+   - rows reserve height for their tallest state (ETA line included)
+   - tabular numbers so digit changes do not change text width */
+body { font-variant-numeric: tabular-nums; }
+@media (min-width: 760px) {
+  #app { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.panel, .column { min-width: 0; }
+.counter { min-height: 1.2em; }
+.rate { min-height: 2.4em; }
+#cycle-text { min-height: 1.2em; }
+.row > span { flex: 1 1 auto; min-width: 0; }
+.row button {
+  flex: 0 0 12.5rem;
+  white-space: nowrap;
+  text-align: center;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+@media (max-width: 480px) {
+  .row button { flex-basis: 9.5rem; }
+}
+#generators .row { min-height: 5.75rem; }
+#upgrade-rows .row, #warp .row { min-height: 3.75rem; }
+.buy-amounts button { flex: 0 0 4.5rem; text-align: center; }
