@@ -329,12 +329,12 @@ export function render(state: GameState, refs: UiRefs): void {
     const share = production.toNumber() > 0 ? Math.round((tierTotal / production.toNumber()) * 100) : 0;
     const rateLine =
       owned > 0
-        ? `${formatPerSecond(Decimal.from(effectiveEach))} each - ${formatPerSecond(Decimal.from(tierTotal))} total (${share}%)`
+        ? `${formatPerSecond(Decimal.from(effectiveEach))} each, ${formatPerSecond(Decimal.from(tierTotal))} total (${share}%)`
         : `${formatPerSecond(Decimal.from(tier.baseProduction))} each`;
     const nextResonance = (Math.floor(owned / RESONANCE_EVERY) + 1) * RESONANCE_EVERY;
     const resonanceLine =
       owned > 0
-        ? `<br><small>Resonance ${owned}/${nextResonance} to next x1.5</small>
+        ? `<br><small>Resonance ${owned}/${nextResonance} \u2192 x1.5</small>
            <span class="progress"><span style="width:${((owned % RESONANCE_EVERY) / RESONANCE_EVERY) * 100}%"></span></span>`
         : '';
     const eta =

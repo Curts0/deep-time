@@ -140,7 +140,7 @@ body { font-variant-numeric: tabular-nums; }
 #cycle-text { min-height: 1.2em; }
 .row > span { flex: 1 1 auto; min-width: 0; }
 .row button {
-  flex: 0 0 12.5rem;
+  flex: 0 0 10.75rem;
   white-space: nowrap;
   text-align: center;
   padding-left: 0.5rem;
