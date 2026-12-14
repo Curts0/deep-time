@@ -34,9 +34,84 @@ export interface UiRefs {
   upgrades: HTMLElement;
   canvas: HTMLCanvasElement;
   callbacks: UiCallbacks;
-  lastGeneratorRows?: string;
-  lastUpgradeRows?: string;
+  upgradeRowsEl: HTMLElement;
+  upgradeNote: HTMLElement;
+  generatorRowEls: Map<string, RowRefs>;
+  upgradeRowEls: Map<string, RowRefs>;
   lastBuyAmounts?: string;
+}
+
+interface RowRefs {
+  root: HTMLDivElement;
+  info: HTMLSpanElement;
+  button: HTMLButtonElement | null;
+  lastInfoHtml?: string;
+  currentOnClick?: (() => void) | undefined;
+}
+
+interface RowItem {
+  key: string;
+  infoHtml: string;
+  locked?: boolean;
+  buttonLabel?: string;
+  disabled?: boolean;
+  onClick?: () => void;
+}
+
+/**
+ * Sync rows by updating persistent DOM nodes in place.
+ *
+ * Rebuilding rows via innerHTML whenever any text changed (the ETA
+ * countdown changes every second) destroyed buttons between mousedown
+ * and mouseup, so clicks were lost and buying felt like it needed a
+ * double click. Buttons now live for the whole session; only their
+ * label/disabled state and the info text update.
+ */
+function syncRows(container: HTMLElement, cache: Map<string, RowRefs>, items: RowItem[]): void {
+  const wanted = new Set(items.map((item) => item.key));
+  for (const [key, row] of cache) {
+    if (!wanted.has(key)) {
+      row.root.remove();
+      cache.delete(key);
+    }
+  }
+  items.forEach((item, index) => {
+    let row = cache.get(item.key);
+    if (!row) {
+      const root = document.createElement('div');
+      root.className = 'row';
+      const info = document.createElement('span');
+      root.append(info);
+      row = { root, info, button: null };
+      cache.set(item.key, row);
+    }
+    row.root.className = item.locked ? 'row locked' : 'row';
+    if (row.lastInfoHtml !== item.infoHtml) {
+      row.info.innerHTML = item.infoHtml;
+      row.lastInfoHtml = item.infoHtml;
+    }
+    if (item.buttonLabel !== undefined) {
+      if (!row.button) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.key = item.key;
+        button.addEventListener('click', () => row?.currentOnClick?.());
+        row.root.append(button);
+        row.button = button;
+      }
+      if (row.button.textContent !== item.buttonLabel) row.button.textContent = item.buttonLabel;
+      row.button.disabled = item.disabled ?? false;
+      row.currentOnClick = item.onClick;
+    } else if (row.button) {
+      row.button.remove();
+      row.button = null;
+    }
+    // Only touch placement when order is actually wrong; re-inserting a
+    // node mid-click would lose the click the same way rebuilding did.
+    if (container.children[index] !== row.root) {
+      container.insertBefore(row.root, container.children[index] ?? null);
+    }
+  });
 }
 
 const BUY_AMOUNTS: BuyAmount[] = [1, 10, 100, 'max'];
@@ -92,7 +167,11 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
         <div id="buy-amounts" class="buy-amounts" role="radiogroup" aria-label="Buy amount"></div>
         <div id="generators"></div>
       </section>
-      <section class="panel" id="upgrades" aria-label="Upgrades"></section>
+      <section class="panel" id="upgrades" aria-label="Upgrades">
+        <h2>Upgrades</h2>
+        <div id="upgrade-rows"></div>
+        <p id="upgrade-note" class="muted"></p>
+      </section>
     </div>
   `;
   const tickButton = root.querySelector<HTMLButtonElement>('#tick');
@@ -101,8 +180,10 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
   const buyAmounts = root.querySelector<HTMLElement>('#buy-amounts');
   const generators = root.querySelector<HTMLElement>('#generators');
   const upgrades = root.querySelector<HTMLElement>('#upgrades');
+  const upgradeRowsEl = root.querySelector<HTMLElement>('#upgrade-rows');
+  const upgradeNote = root.querySelector<HTMLElement>('#upgrade-note');
   const canvas = root.querySelector<HTMLCanvasElement>('#clock');
-  if (!tickButton || !counter || !rate || !buyAmounts || !generators || !upgrades || !canvas) {
+  if (!tickButton || !counter || !rate || !buyAmounts || !generators || !upgrades || !upgradeRowsEl || !upgradeNote || !canvas) {
     throw new Error('UI failed to build');
   }
   tickButton.addEventListener('click', callbacks.onTick);
@@ -141,7 +222,11 @@ export function buildUi(root: HTMLElement, callbacks: UiCallbacks): UiRefs {
     else if (importStatus) importStatus.textContent = 'Type RESET exactly to confirm.';
   });
 
-  return { counter, rate, tickButton, buyAmounts, generators, upgrades, canvas, callbacks };
+  return {
+    counter, rate, tickButton, buyAmounts, generators, upgrades, canvas, callbacks,
+    upgradeRowsEl, upgradeNote,
+    generatorRowEls: new Map(), upgradeRowEls: new Map(),
+  };
 }
 
 export function render(state: GameState, refs: UiRefs): void {
@@ -172,11 +257,17 @@ export function render(state: GameState, refs: UiRefs): void {
 
   const modifiers = modifiersFromState(state);
   let teasedNextTier = false;
-  const rows = GENERATORS.map((tier, i) => {
+  const generatorItems: RowItem[] = [];
+  GENERATORS.forEach((tier, i) => {
     if (!tierRevealed(i, state.runTotalEarned)) {
-      if (teasedNextTier) return '';
+      if (teasedNextTier) return;
       teasedNextTier = true;
-      return `<div class="row locked"><span>???<br><small>Reveals at ${formatDuration(Decimal.from(tier.baseCost * 0.1))} total earned</small></span></div>`;
+      generatorItems.push({
+        key: `locked-${i}`,
+        locked: true,
+        infoHtml: `???<br><small>Reveals at ${formatDuration(Decimal.from(tier.baseCost * 0.1))} total earned</small>`,
+      });
+      return;
     }
     const owned = state.generators[i] ?? 0;
     const count = amount === 'max' ? Math.max(1, maxAffordable(tier, owned, state.balance)) : amount;
@@ -202,33 +293,18 @@ export function render(state: GameState, refs: UiRefs): void {
       !affordable && production.toNumber() > 0
         ? `<br><small>Affordable in ${formatDuration(Decimal.from((cost.toNumber() - state.balance.toNumber()) / production.toNumber()))}</small>`
         : '';
-    return `<div class="row">
-      <span>${tier.name} <strong>${owned}</strong><br>
-      <small>${rateLine}</small>${resonanceLine}${eta}</span>
-      <button type="button" data-tier="${i}" data-count="${count}" ${affordable ? '' : 'disabled'}>
-        ${affordable ? 'Buy' : 'Need'} ${count > 1 ? `${count} - ` : ''}${formatDuration(cost)}
-      </button>
-    </div>`;
-  }).join('');
-  // Compare against our own cache, not the DOM: the browser re-serialises
-  // innerHTML, so comparing to it never matches and the rows would be
-  // rebuilt every frame, destroying buttons mid-click.
-  if (refs.lastGeneratorRows !== rows) {
-    refs.generators.innerHTML = rows;
-    refs.lastGeneratorRows = rows;
-    refs.generators.querySelectorAll<HTMLButtonElement>('button[data-tier]').forEach((button) => {
-      button.addEventListener('click', () =>
-        refs.callbacks.onBuy(Number(button.dataset.tier), Number(button.dataset.count ?? 1)),
-      );
+    generatorItems.push({
+      key: `tier-${i}`,
+      infoHtml: `${tier.name} <strong>${owned}</strong><br><small>${rateLine}</small>${resonanceLine}${eta}`,
+      buttonLabel: `${affordable ? 'Buy' : 'Need'} ${count > 1 ? `${count} - ` : ''}${formatDuration(cost)}`,
+      disabled: !affordable,
+      onClick: () => refs.callbacks.onBuy(i, count),
     });
-  }
+  });
+  syncRows(refs.generators, refs.generatorRowEls, generatorItems);
 
   if (!isUnlocked('upgrades', state.runTotalEarned, state.seenUnlocks)) {
     refs.upgrades.style.display = 'none';
-    if (refs.lastUpgradeRows !== '') {
-      refs.upgrades.innerHTML = '';
-      refs.lastUpgradeRows = '';
-    }
     return;
   }
   refs.upgrades.style.display = '';
@@ -236,32 +312,26 @@ export function render(state: GameState, refs: UiRefs): void {
     (u) => !state.upgrades.includes(u.id) && upgradeUnlocked(u, state),
   );
   const boughtCount = state.upgrades.length;
-  const upgradeRows =
-    `<h2>Upgrades</h2>` +
-    (available.length === 0
-      ? `<p class="muted">No upgrades available right now.</p>`
-      : available
-          .map((upgrade) => {
-            const cost = Decimal.from(upgrade.cost);
-            const affordable = state.balance.gte(cost);
-            return `<div class="row">
-              <span>${upgrade.name}<br><small>${upgradeEffectText(upgrade)}</small></span>
-              <button type="button" data-upgrade="${upgrade.id}" ${affordable ? '' : 'disabled'}>
-                ${affordable ? 'Buy' : 'Need'} ${formatDuration(cost)}
-              </button>
-            </div>`;
-          })
-          .join('')) +
-    (boughtCount > 0
-      ? `<p class="muted">${boughtCount} upgrade${boughtCount === 1 ? '' : 's'} bought.</p>`
-      : '');
-  if (refs.lastUpgradeRows !== upgradeRows) {
-    refs.upgrades.innerHTML = upgradeRows;
-    refs.lastUpgradeRows = upgradeRows;
-    refs.upgrades.querySelectorAll<HTMLButtonElement>('button[data-upgrade]').forEach((button) => {
-      button.addEventListener('click', () => {
-        if (button.dataset.upgrade) refs.callbacks.onBuyUpgrade(button.dataset.upgrade);
-      });
-    });
-  }
+  syncRows(
+    refs.upgradeRowsEl,
+    refs.upgradeRowEls,
+    available.map((upgrade) => {
+      const cost = Decimal.from(upgrade.cost);
+      const affordable = state.balance.gte(cost);
+      return {
+        key: upgrade.id,
+        infoHtml: `${upgrade.name}<br><small>${upgradeEffectText(upgrade)}</small>`,
+        buttonLabel: `${affordable ? 'Buy' : 'Need'} ${formatDuration(cost)}`,
+        disabled: !affordable,
+        onClick: () => refs.callbacks.onBuyUpgrade(upgrade.id),
+      };
+    }),
+  );
+  const note =
+    available.length === 0
+      ? 'No upgrades available right now.'
+      : boughtCount > 0
+        ? `${boughtCount} upgrade${boughtCount === 1 ? '' : 's'} bought.`
+        : '';
+  if (refs.upgradeNote.textContent !== note) refs.upgradeNote.textContent = note;
 }
