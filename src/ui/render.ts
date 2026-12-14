@@ -10,6 +10,7 @@ export interface UiRefs {
   tickButton: HTMLButtonElement;
   generators: HTMLElement;
   canvas: HTMLCanvasElement;
+  lastGeneratorRows?: string;
 }
 
 /** M0 skeleton UI: counter, Tick button, generator rows as they reveal. */
@@ -60,5 +61,11 @@ export function render(state: GameState, refs: UiRefs): void {
       </button>
     </div>`;
   }).join('');
-  if (refs.generators.innerHTML !== rows) refs.generators.innerHTML = rows;
+  // Compare against our own cache, not the DOM: the browser re-serialises
+  // innerHTML, so comparing to it never matches and the rows would be
+  // rebuilt every frame, destroying buttons mid-click.
+  if (refs.lastGeneratorRows !== rows) {
+    refs.generators.innerHTML = rows;
+    refs.lastGeneratorRows = rows;
+  }
 }
