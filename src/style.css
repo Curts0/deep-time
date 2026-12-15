@@ -158,3 +158,17 @@ body { font-variant-numeric: tabular-nums; }
 #rewind-button { width: 100%; }
 #rewind-confirm { margin-top: 0.75rem; display: grid; gap: 0.5rem; }
 #rewind-confirm[hidden] { display: none; }
+
+/* Rapid tapping is core play (Tick, buy buttons). Without this, mobile
+   browsers interpret fast taps as double-tap-to-zoom and the page
+   zooms in/out mid-play. manipulation = pan + pinch-zoom still work,
+   double-tap zoom and tap delay do not. */
+html, body, button, summary, input, textarea, dialog {
+  touch-action: manipulation;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.counter, .rate, #cycle-text { user-select: none; -webkit-user-select: none; }
